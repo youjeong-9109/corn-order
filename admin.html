@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>일괄 주문 등록 (관리자)</title>
+<style>
+  :root {
+    --corn-dark: #c98f00;
+    --leaf: #4a7c2f;
+    --bg: #fdfaf3;
+    --text: #2c2c2c;
+    --muted: #6b6b6b;
+    --border: #e2ddcf;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 16px;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.2rem; color: var(--corn-dark); }
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  label { display: block; font-weight: 600; margin: 12px 0 6px; font-size: 0.9rem; }
+  input[type=text], input[type=password], input[type=number], textarea, select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 1rem;
+    font-family: inherit;
+  }
+  textarea { min-height: 160px; font-family: monospace; }
+  .row { display: flex; gap: 12px; }
+  .row > div { flex: 1; }
+  button {
+    padding: 11px 18px;
+    border-radius: 10px;
+    border: none;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-primary { background: var(--leaf); color: #fff; }
+  .btn-secondary { background: #eee; color: #333; }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.85rem; }
+  th, td { border: 1px solid var(--border); padding: 6px; text-align: left; }
+  th { background: #f6f2e4; }
+  td input { border: none; width: 100%; padding: 4px; font-size: 0.85rem; }
+  .del-btn { color: #c0392b; cursor: pointer; font-weight: 700; }
+  .msg { margin-top: 10px; font-size: 0.9rem; }
+  .msg.ok { color: var(--leaf); }
+  .msg.err { color: #c0392b; }
+  #lockScreen { max-width: 360px; margin: 60px auto; text-align: center; }
+</style>
+</head>
+<body>
+
+<div id="lockScreen" class="wrap">
+  <div class="card">
+    <h1>관리자 비밀번호</h1>
+    <input type="password" id="adminKeyInput" placeholder="비밀번호 입력">
+    <button class="btn-primary" style="width:100%; margin-top:10px;" onclick="unlock()">확인</button>
+    <div class="msg err" id="lockMsg"></div>
+  </div>
+</div>
+
+<div id="mainScreen" class="wrap" style="display:none;">
+  <h1>일괄 주문 등록</h1>
+
+  <div class="card">
+    <label>이번에 붙여넣을 주문에 일괄 적용할 세트/수량</label>
+    <div class="row">
+      <div>
+        <label style="margin-top:0;">세트</label>
+        <select id="bulkSetType">
+          <option value="30개">30개 (25,000원)</option>
+          <option value="50개">50개 (35,000원)</option>
+        </select>
+      </div>
+      <div>
+        <label style="margin-top:0;">수량</label>
+        <input type="number" id="bulkQty" min="1" value="1">
+      </div>
+    </div>
+
+    <label>문자 원문 붙여넣기 (한 사람당 한 줄: 이름 연락처 주소 순서)</label>
+    <textarea id="rawText" placeholder="예)&#10;홍길동 01012345678 서울시 강남구 테헤란로 1&#10;김영희 010-2222-3333 강원도 춘천시 ..."></textarea>
+
+    <button class="btn-primary" onclick="parseText()">파싱하기</button>
+  </div>
+
+  <div class="card" id="previewCard" style="display:none;">
+    <h2 style="font-size:1rem;">미리보기 — 저장 전에 확인/수정하세요</h2>
+    <table id="previewTable">
+      <thead>
+        <tr><th>이름</th><th>연락처</th><th>주소</th><th></th></tr>
+      </thead>
+      <tbody id="previewBody"></tbody>
+    </table>
+    <div style="margin-top:14px;">
+      <button class="btn-primary" onclick="saveAll()">시트에 저장</button>
+      <button class="btn-secondary" onclick="document.getElementById('previewCard').style.display='none'">취소</button>
+    </div>
+    <div class="msg" id="saveMsg"></div>
+  </div>
+</div>
+
+<script>
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzUmCGYSpC-UDkt7Pkt8vgvQ7-WnuUqkWbywZea1Q909Ep6L4A-1DHIFolRg0r7uw6MWA/exec";
+let adminKey = "";
+let parsedOrders = [];
+
+function unlock() {
+  const val = document.getElementById("adminKeyInput").value.trim();
+  if (!val) {
+    document.getElementById("lockMsg").textContent = "비밀번호를 입력해주세요.";
+    return;
+  }
+  adminKey = val;
+  document.getElementById("lockScreen").style.display = "none";
+  document.getElementById("mainScreen").style.display = "block";
+}
+
+const PHONE_RE = /01[016789][-\s]?\d{3,4}[-\s]?\d{4}/;
+
+function parseText() {
+  const raw = document.getElementById("rawText").value;
+  const lines = raw.split("\n").map(l => l.trim()).filter(l => l.length > 0);
+
+  parsedOrders = lines.map(line => {
+    const match = line.match(PHONE_RE);
+    if (!match) {
+      return { name: line, phone: "", address: "" };
+    }
+    const name = line.slice(0, match.index).trim();
+    const phone = match[0].replace(/[-\s]/g, "").replace(/(\d{3})(\d{3,4})(\d{4})/, "$1-$2-$3");
+    const address = line.slice(match.index + match[0].length).trim();
+    return { name, phone, address };
+  });
+
+  renderPreview();
+}
+
+function renderPreview() {
+  const tbody = document.getElementById("previewBody");
+  tbody.innerHTML = "";
+  parsedOrders.forEach((o, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input type="text" value="${escapeHtml(o.name)}" onchange="parsedOrders[${i}].name=this.value"></td>
+      <td><input type="text" value="${escapeHtml(o.phone)}" onchange="parsedOrders[${i}].phone=this.value"></td>
+      <td><input type="text" value="${escapeHtml(o.address)}" onchange="parsedOrders[${i}].address=this.value"></td>
+      <td><span class="del-btn" onclick="removeRow(${i})">삭제</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+  document.getElementById("previewCard").style.display = parsedOrders.length ? "block" : "none";
+}
+
+function removeRow(i) {
+  parsedOrders.splice(i, 1);
+  renderPreview();
+}
+
+function escapeHtml(s) {
+  return (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+async function saveAll() {
+  const msgEl = document.getElementById("saveMsg");
+  const setType = document.getElementById("bulkSetType").value;
+  const qty = Math.max(1, Number(document.getElementById("bulkQty").value) || 1);
+
+  const orders = parsedOrders
+    .filter(o => o.name && o.phone && o.address)
+    .map(o => ({
+      name: o.name,
+      phone: o.phone,
+      address: o.address,
+      addressDetail: "",
+      zipcode: "",
+      setType: setType,
+      qty: qty,
+      depositorName: "",
+      note: "(일괄등록)"
+    }));
+
+  if (orders.length === 0) {
+    msgEl.className = "msg err";
+    msgEl.textContent = "저장할 유효한 주문이 없어요. 이름/연락처/주소를 확인해주세요.";
+    return;
+  }
+
+  msgEl.className = "msg";
+  msgEl.textContent = "저장 중...";
+
+  try {
+    const res = await fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "bulkAdd", adminKey, orders })
+    });
+    const result = await res.json();
+
+    if (!result.ok) {
+      msgEl.className = "msg err";
+      msgEl.textContent = result.error === "unauthorized"
+        ? "비밀번호가 올바르지 않아요. 다시 로그인해주세요."
+        : "저장 중 오류가 발생했어요: " + result.error;
+      return;
+    }
+
+    msgEl.className = "msg ok";
+    msgEl.textContent = `${orders.length}건 저장 완료! 시트에서 확인해주세요.`;
+    document.getElementById("rawText").value = "";
+    parsedOrders = [];
+    renderPreview();
+  } catch (err) {
+    msgEl.className = "msg err";
+    msgEl.textContent = "저장 중 오류가 발생했어요.";
+  }
+}
+</script>
+</body>
+</html>

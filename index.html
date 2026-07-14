@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>복덩이네 어머니표 강원도 찰옥수수</title>
+<script src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
+<style>
+  :root {
+    --corn: #f2b705;
+    --corn-dark: #c98f00;
+    --leaf: #4a7c2f;
+    --bg: #fdfaf3;
+    --text: #2c2c2c;
+    --muted: #6b6b6b;
+    --border: #e2ddcf;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 16px;
+  }
+  .wrap { max-width: 480px; margin: 0 auto; }
+  header { text-align: center; padding: 24px 0 12px; }
+  header h1 { font-size: 1.4rem; margin: 0 0 6px; color: var(--corn-dark); }
+  header p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .notice {
+    background: #fff8e1;
+    border: 1px solid var(--corn);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 0.88rem;
+    line-height: 1.6;
+    margin-bottom: 16px;
+  }
+  .notice b { color: var(--corn-dark); }
+  label { display: block; font-weight: 600; margin: 14px 0 6px; font-size: 0.92rem; }
+  label .opt { color: var(--muted); font-weight: 400; font-size: 0.82rem; }
+  input[type=text], input[type=tel], input[type=number], textarea {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 1rem;
+    font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 60px; }
+  .set-options { display: flex; gap: 10px; }
+  .set-option {
+    flex: 1;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+  }
+  .set-option.active { border-color: var(--corn-dark); background: #fff8e1; }
+  .set-option .name { font-weight: 700; }
+  .set-option .price { color: var(--corn-dark); font-size: 0.9rem; margin-top: 2px; }
+  .addr-row { display: flex; gap: 8px; }
+  .addr-row input { flex: 1; }
+  .addr-row button {
+    white-space: nowrap;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid var(--corn-dark);
+    background: #fff;
+    color: var(--corn-dark);
+    font-weight: 600;
+  }
+  .total-box {
+    margin-top: 18px;
+    background: #f6f2e4;
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+  }
+  .total-box .amount { font-size: 1.2rem; color: var(--corn-dark); }
+  .submit-btn {
+    width: 100%;
+    margin-top: 18px;
+    padding: 15px;
+    border: none;
+    border-radius: 12px;
+    background: var(--leaf);
+    color: #fff;
+    font-size: 1.05rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .submit-btn:disabled { opacity: 0.6; }
+  .error { color: #c0392b; font-size: 0.85rem; margin-top: 6px; display: none; }
+  #result {
+    display: none;
+    text-align: center;
+    padding: 30px 18px;
+  }
+  #result h2 { color: var(--leaf); }
+  #result .info { text-align: left; background: #fff8e1; border-radius: 12px; padding: 16px; margin-top: 16px; font-size: 0.92rem; line-height: 1.7; }
+  footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 20px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🌽 복덩이네 어머니표<br>강원도 찰옥수수</h1>
+    <p>제철에 갓 수확한 찰옥수수를 문 앞까지 보내드려요</p>
+  </header>
+
+  <div class="notice">
+    <b>입금계좌</b> 토스뱅크 1000-7244-0754 (예금주 허유정)<br>
+    <b>배송안내</b> 날씨에 따라 변동 가능 — 다음주 초부터 배송 시작<br>
+    <b>주문 수정/취소 문의</b> 010-6799-5003
+  </div>
+
+  <form id="orderForm" class="card">
+    <label>세트 선택</label>
+    <div class="set-options">
+      <div class="set-option active" data-set="30개" data-price="25000">
+        <div class="name">30개</div>
+        <div class="price">25,000원</div>
+      </div>
+      <div class="set-option" data-set="50개" data-price="35000">
+        <div class="name">50개</div>
+        <div class="price">35,000원</div>
+      </div>
+    </div>
+
+    <label for="qty">수량</label>
+    <input type="number" id="qty" min="1" value="1">
+
+    <label for="name">주문자 이름</label>
+    <input type="text" id="name" required>
+
+    <label for="phone">연락처</label>
+    <input type="tel" id="phone" placeholder="010-0000-0000" required>
+
+    <label>주소</label>
+    <div class="addr-row">
+      <input type="text" id="zipcode" placeholder="우편번호" readonly>
+      <button type="button" id="searchAddrBtn">주소 검색</button>
+    </div>
+    <input type="text" id="address" placeholder="기본주소" readonly style="margin-top:8px;">
+    <input type="text" id="addressDetail" placeholder="상세주소 (동/호수 등)" style="margin-top:8px;">
+
+    <label for="depositorName">입금자명 <span class="opt">(주문자와 다를 경우만)</span></label>
+    <input type="text" id="depositorName" placeholder="비워두면 주문자명과 동일">
+
+    <label for="note">요청사항 <span class="opt">(선택)</span></label>
+    <textarea id="note" placeholder="예: 부재시 문 앞에 놔주세요"></textarea>
+
+    <div class="total-box">
+      <span>총 금액</span>
+      <span class="amount" id="totalAmount">25,000원</span>
+    </div>
+
+    <div class="error" id="errorMsg"></div>
+    <button type="submit" class="submit-btn" id="submitBtn">주문하기</button>
+  </form>
+
+  <div id="result" class="card">
+    <h2>✅ 주문완료</h2>
+    <p>주문해주셔서 감사합니다!</p>
+    <img src="thank-you.jpg" alt="주문 감사합니다 - 옥수수 삶는 법 안내" style="width:100%; border-radius: 12px; margin-top: 10px;">
+    <div class="info">
+      <b>입금계좌</b> 토스뱅크 1000-7244-0754 (예금주 허유정)<br>
+      위 계좌로 입금해주시면 확인 후 순차 발송해드려요.<br><br>
+      <b>배송</b> 날씨에 따라 변동 가능 — 다음주 초부터 시작<br>
+      <b>수정/취소 문의</b> 010-6799-5003
+    </div>
+  </div>
+
+  <footer>복덩이네 어머니표 강원도 찰옥수수</footer>
+</div>
+
+<script>
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzUmCGYSpC-UDkt7Pkt8vgvQ7-WnuUqkWbywZea1Q909Ep6L4A-1DHIFolRg0r7uw6MWA/exec";
+const PRICES = { "30개": 25000, "50개": 35000 };
+
+let selectedSet = "30개";
+
+document.querySelectorAll(".set-option").forEach(el => {
+  el.addEventListener("click", () => {
+    document.querySelectorAll(".set-option").forEach(o => o.classList.remove("active"));
+    el.classList.add("active");
+    selectedSet = el.dataset.set;
+    updateTotal();
+  });
+});
+
+document.getElementById("qty").addEventListener("input", updateTotal);
+
+function updateTotal() {
+  const qty = Math.max(1, Number(document.getElementById("qty").value) || 1);
+  const total = PRICES[selectedSet] * qty;
+  document.getElementById("totalAmount").textContent = total.toLocaleString() + "원";
+}
+
+document.getElementById("searchAddrBtn").addEventListener("click", () => {
+  new daum.Postcode({
+    oncomplete: function (data) {
+      document.getElementById("zipcode").value = data.zonecode;
+      document.getElementById("address").value = data.roadAddress || data.jibunAddress;
+      document.getElementById("addressDetail").focus();
+    }
+  }).open();
+});
+
+document.getElementById("orderForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const errorEl = document.getElementById("errorMsg");
+  errorEl.style.display = "none";
+
+  const payload = {
+    action: "order",
+    name: document.getElementById("name").value.trim(),
+    phone: document.getElementById("phone").value.trim(),
+    zipcode: document.getElementById("zipcode").value.trim(),
+    address: document.getElementById("address").value.trim(),
+    addressDetail: document.getElementById("addressDetail").value.trim(),
+    setType: selectedSet,
+    qty: Math.max(1, Number(document.getElementById("qty").value) || 1),
+    depositorName: document.getElementById("depositorName").value.trim(),
+    note: document.getElementById("note").value.trim()
+  };
+
+  if (!payload.name || !payload.phone || !payload.address) {
+    errorEl.textContent = "이름, 연락처, 주소를 모두 입력해주세요.";
+    errorEl.style.display = "block";
+    return;
+  }
+
+  const btn = document.getElementById("submitBtn");
+  btn.disabled = true;
+  btn.textContent = "제출 중...";
+
+  try {
+    const res = await fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    const result = await res.json();
+    if (!result.ok) throw new Error(result.error || "unknown");
+    document.getElementById("orderForm").style.display = "none";
+    document.getElementById("result").style.display = "block";
+  } catch (err) {
+    errorEl.textContent = "제출 중 오류가 발생했어요. 다시 시도해주세요.";
+    errorEl.style.display = "block";
+    btn.disabled = false;
+    btn.textContent = "주문하기";
+  }
+});
+</script>
+</body>
+</html>
